@@ -5,8 +5,8 @@ James Batshon - NIA 100612178
 Roman Boyer- NIA 100613221
 
 INDIVIDUAL CONTRIBUTIONS
-100612178: 
-100613221: ROMAN MAKE UP SOME INDIVIDUAL CONTRIBUTIONS AND PUT IT HERE
+100612178: Make sure to do this later
+100613221: Make sure to do this later
 
 ADDITIONAL FUNCTIONALITY
 - Instant movie title search and genre filtering.
