@@ -1,20 +1,13 @@
 /*
- * CLASSIC CINEMA — dark / red theme
- * --------------------------------
- * Visual direction based on the simple cinema prototype supplied by the user.
- * This file is loaded AFTER styles.css. It changes only visual presentation;
- * routes, HTML form fields, CSRF tokens, and booking JavaScript are unchanged.
- *
- * CUSTOMIZE HERE:
- *   --brand         Main red used for headings, links and primary buttons
- *   --bg            Site background (charcoal-black)
- *   --bg-card       Panels, movie cards and forms
- *   --container     Maximum content width
- *   --radius-*      Corner roundness
- *   --font-body     Sitewide typeface
- *
- * If you want to remove this theme, remove its <link> in templates/base.html.
- */
+Theres like a dark / red theme resembling an old school theatre cinema.
+Things that are customisable with CSS variables if we want to change it later:
+-brand         Main red used for headings, links and primary buttons
+-bg            Site background (charcoal-black)
+-bg-card       Panels, movie cards and forms
+-container     Maximum content width
+-radius        Corner roundness
+-font-body     Sitewide typeface
+*/
 :root {
     --bg: #141414;
     --bg-elevated: #222222;

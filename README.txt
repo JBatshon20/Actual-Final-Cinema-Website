@@ -1,12 +1,12 @@
-SCREENLANE CINEMA - WEB APPLICATION PROJECT
+WEB APPLICATION PROJECT - CINEMA WEBSITE
 
 AUTHORS
-James Batshon (confirm full name) - NIA 100612178
-[Teammate full name] - NIA 100613221
+James Batshon - NIA 100612178
+Roman Boyer- NIA 100613221
 
 INDIVIDUAL CONTRIBUTIONS
-James Batshon: UC3M MariaDB configuration, database initialisation and removal of sample-data seeding. [Confirm remaining contributions.]
-NIA 100613221: [Complete actual individual contributions.]
+100612178: 
+100613221: 
 
 ADDITIONAL FUNCTIONALITY
 - Instant movie title search and genre filtering.
@@ -20,29 +20,35 @@ ADDITIONAL FUNCTIONALITY
 - Staff management of weekday ticket prices.
 - Existing movie editing (title, genre, age rating and poster), with live preview, reset and cancel.
 - Configurable package components and quantities, discount validation and automatic deactivation of invalid packages.
-- Poster validation, resizing and placeholder images.
-- Responsive cinema-themed interface and mobile navigation.
+- Poster validation, resising and placeholder images.
 - Password hashing, CSRF protection, private booking access and server-side validation.
 
-TESTING
-Use Python 3.11+ on an authorised UC3M lab computer or virtual machine.
+Running Website
+Use Python 3.11+ on UC3M lab computer.
 Create a local .env file in the project root with:
 SECRET_KEY=<long-random-secret>
-SQLALCHEMY_DATABASE_URI=mysql+pymysql://27_webapp_03:<your-db-password>@mysql.lab.it.uc3m.es/27_webapp_03a
-Use the assigned database credentials; URL-encode special password characters.
+SQLALCHEMY_DATABASE_URI=mysql+pymysql://27_webapp_03:<N3PER9Nt>@mysql.lab.it.uc3m.es/27_webapp_03a
+Use database credentials given (above is the credentials we were using).
 
 python -m pip install -r requirements.txt
 python main.py init
 python app.py
 
 Open http://127.0.0.1:5000/.
-Use an existing manager account (credentials supplied privately), or create one with:
+Use an existing manager account, or create one with:
 python main.py create-admin --admin-email manager@example.com
 Choose a password of at least 10 characters when prompted.
 
-No sample data is seeded. If the database is empty, staff must add weekday prices, screens, movies, future showtimes and food/packages before booking tests. Customers register through the website.
-To test cancellation: book a future screening, open My Bookings, select the reservation, click Cancel booking and confirm. Check that the booking disappears and seats become available again. Past bookings cannot be cancelled.
+If the database is empty, staff can add weekday prices, screens, movies, future showtimes and food/packages before booking tests. Customers register through the website.
 
-Optional isolated automated tests:
+Testing with pytest (33 tests):
 python -m pip install pytest
 python -m pytest -q
+
+Generative artificial intelligence (ChatGPT, including GPT-6.1 Sol) was used during the development of this project for the following purposes:
+
+Assisting with the visual design of CSS stylesheets and HTML templates, including layout, website branding and descriptive text.
+Brainstorming ideas for additional functionality.
+Providing debugging suggestions and guidance in resolving technical issues.
+Generating placeholder images 
+Used significantly for designing tests using pytest.
