@@ -88,3 +88,34 @@ def create_booking(user, showtime_id, seat_count, requested_items):
         db.session.rollback()
         raise
     return booking
+
+def cancel_booking(user_id, booking_id):
+
+    booking = db.session.scalar(
+        select(Booking).where(
+            Booking.id == booking_id,
+            Booking.user_id == user_id
+        ).with_for_update()
+    )
+
+    if booking is None:
+        return False
+
+    showtime = db.session.scalar(
+        select(Showtime).where(
+            Showtime.id == booking.showtime_id
+        ).with_for_update()
+    )
+
+    if showtime.date_time <= datetime.now():
+        db.session.rollback()
+        raise BookingError(
+            "Bookings cannot be cancelled after the screening has started."
+        )
+
+    showtime.remaining_seats += booking.number_of_seats
+
+    db.session.delete(booking)
+    db.session.commit()
+
+    return True
