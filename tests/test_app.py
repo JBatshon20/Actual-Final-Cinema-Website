@@ -113,7 +113,7 @@ def test_staff_can_add_movie_and_showtime(staff_login, app):
         from models import Movie
         movie = db.session.scalar(select(Movie).where(Movie.title == "New Feature"))
         movie_id = movie.id
-    future = (datetime.now() + timedelta(days=10)).replace(hour=21, minute=30).strftime("%Y-%m-%dT%H:%M")
+    future = (datetime.now() + timedelta(days=10)).replace(hour=21, minute=30).strftime("%d-%m-%Y %H:%M")
     response = staff_login.post("/admin/showtimes/new", data={
         "movie_id": str(movie_id), "screen_id": "1", "date_time": future
     }, follow_redirects=True)

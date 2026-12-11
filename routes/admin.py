@@ -201,10 +201,12 @@ def showtime_new():
             screen = db.session.get(Screen, get_positive_int(request.form.get("screen_id"), "Screen"))
             if movie is None or not movie.is_active or screen is None:
                 raise ValueError("Select a valid movie and screen.")
+            date_time = request.form.get("date_time", "").strip()
             try:
-                start = datetime.strptime(request.form.get("date_time", ""), "%Y-%m-%dT%H:%M")
+                date_format = "%Y-%m-%dT%H:%M" if "T" in date_time else "%d-%m-%Y %H:%M"
+                start = datetime.strptime(date_time, date_format)
             except ValueError:
-                raise ValueError("Enter a valid screening date and time.")
+                raise ValueError("Enter a valid screening date and time (DD-MM-YYYY HH:MM).")
             if start <= datetime.now():
                 raise ValueError("Screenings must be scheduled in the future.")
             if start > datetime.now() + timedelta(days=365):
