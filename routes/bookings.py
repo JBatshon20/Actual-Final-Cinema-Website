@@ -2,13 +2,13 @@
 
 from datetime import datetime
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload, selectinload
 
 from models import Booking, FoodBeverage, Showtime, db
-from services.booking import BookingError, create_booking
+from services.booking import BookingError, cancel_booking, create_booking
 from utils import customer_required, get_nonnegative_int, get_positive_int
 
 bp = Blueprint("bookings", __name__, url_prefix="/bookings")
@@ -41,9 +41,22 @@ def detail(booking_id):
         ).where(Booking.id == booking_id, Booking.user_id == current_user.id)
     )
     if booking is None:
-        from flask import abort
         abort(404)
-    return render_template("bookings/detail.html", booking=booking)
+    return render_template("bookings/detail.html", booking=booking,
+                           can_cancel=booking.showtime.date_time > datetime.now())
+
+
+@bp.post("/<int:booking_id>/cancel")
+@customer_required
+def cancel(booking_id):
+    try:
+        if not cancel_booking(current_user.id, booking_id):
+            abort(404)
+    except BookingError as error:
+        flash(str(error), "error")
+        return redirect(url_for("bookings.detail", booking_id=booking_id))
+    flash("Booking cancelled. Your seats are available again.", "success")
+    return redirect(url_for("bookings.index"))
 
 
 @bp.post("/new/<int:showtime_id>")
@@ -51,7 +64,12 @@ def detail(booking_id):
 def create(showtime_id):
     showtime = db.get_or_404(Showtime, showtime_id)
     try:
-        seat_count = get_positive_int(request.form.get("number_of_seats"), "Seat count", 5000)
+        regular_tickets = None
+        if "regular_tickets" in request.form:
+            regular_tickets = get_nonnegative_int(request.form.get("regular_tickets"), "Regular tickets", 5000)
+            seat_count = 0
+        else:
+            seat_count = get_positive_int(request.form.get("number_of_seats"), "Seat count", 5000)
         available = {
             item.id: item for item in db.session.scalars(
                 select(FoodBeverage).where(FoodBeverage.is_active.is_(True))
@@ -68,7 +86,7 @@ def create(showtime_id):
         for key in request.form:
             if key.startswith("product_") and (not key[8:].isdigit() or int(key[8:]) not in available):
                 raise BookingError("A selected item is not available.")
-        booking = create_booking(current_user, showtime_id, seat_count, choices)
+        booking = create_booking(current_user, showtime_id, seat_count, choices, regular_tickets)
     except (ValueError, BookingError) as error:
         db.session.rollback()
         flash(str(error), "error")

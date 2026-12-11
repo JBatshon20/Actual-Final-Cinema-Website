@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -19,17 +19,22 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 @bp.get("/")
 @staff_required
 def dashboard():
+    now = datetime.now()
+    sort = request.args.get("sort", "date")
+    query = select(Showtime).join(Movie).options(joinedload(Showtime.movie), joinedload(Showtime.screen))
+    query = query.where(Showtime.date_time >= now)
+    if sort == "movie":
+        query = query.order_by(Movie.title, Showtime.date_time)
+    else:
+        query = query.order_by(Showtime.date_time)
     return render_template(
         "admin/dashboard.html",
-        movie_count=db.session.scalar(select(func.count(Movie.id))) or 0,
+        sort=sort,
+        movie_count=db.session.scalar(select(func.count(Movie.id)).where(Movie.is_active.is_(True))) or 0,
         upcoming_count=db.session.scalar(select(func.count(Showtime.id)).where(Showtime.date_time >= datetime.now())) or 0,
         booking_count=db.session.scalar(select(func.count(Booking.id))) or 0,
         customer_count=db.session.scalar(select(func.count(User.id)).where(User.role == UserRole.customer)) or 0,
-        showtimes=db.session.scalars(
-            select(Showtime).options(joinedload(Showtime.movie), joinedload(Showtime.screen))
-            .where(Showtime.date_time >= datetime.now())
-            .order_by(Showtime.date_time).limit(6)
-        ).all(),
+        showtimes=db.session.scalars(query.limit(6)).all(),
     )
 
 
@@ -113,6 +118,18 @@ def movie_edit(movie_id):
     return render_template("admin/movie_edit.html", movie=movie)
 
 
+@bp.post("/movies/<int:movie_id>/remove")
+@staff_required
+def movie_remove(movie_id):
+    movie = db.session.scalar(select(Movie).where(Movie.id == movie_id).with_for_update())
+    if movie is None:
+        abort(404)
+    movie.is_active = False
+    db.session.commit()
+    flash("Movie removed from the website. Existing reservations are preserved.", "success")
+    return redirect(url_for("admin.movies"))
+
+
 @bp.get("/screens")
 @staff_required
 def screens():
@@ -142,23 +159,47 @@ def screen_new():
 @bp.get("/showtimes")
 @staff_required
 def showtimes():
-    items = db.session.scalars(
-        select(Showtime).options(joinedload(Showtime.movie), joinedload(Showtime.screen))
-        .order_by(Showtime.date_time.desc()).limit(250)
-    ).all()
-    return render_template("admin/showtimes.html", showtimes=items)
+    sort = request.args.get("sort", "date")
+    now = datetime.now()
+    query = select(Showtime).join(Movie).options(joinedload(Showtime.movie), joinedload(Showtime.screen))
+    if sort == "movie":
+        query = query.order_by(Movie.title, Showtime.date_time)
+    else:
+        query = query.order_by(case((Showtime.date_time >= now, 0), else_=1),
+                               case((Showtime.date_time >= now, Showtime.date_time)).asc(),
+                               Showtime.date_time.desc())
+    return render_template("admin/showtimes.html", showtimes=db.session.scalars(query).all(), sort=sort)
+
+
+@bp.post("/showtimes/<int:showtime_id>/remove")
+@staff_required
+def showtime_remove(showtime_id):
+    showtime = db.session.scalar(select(Showtime).where(Showtime.id == showtime_id).with_for_update())
+    if showtime is None:
+        abort(404)
+    booking_id = db.session.scalar(select(Booking.id).where(
+        Booking.showtime_id == showtime_id).limit(1).with_for_update())
+    if booking_id is not None or showtime.remaining_seats != showtime.screen.capacity:
+        db.session.rollback()
+        flash("Cannot remove a showtime with reserved seats.", "error")
+    else:
+        db.session.delete(showtime)
+        db.session.commit()
+        flash("Showtime removed.", "success")
+    return redirect(url_for("admin.showtimes"))
 
 
 @bp.route("/showtimes/new", methods=["GET", "POST"])
 @staff_required
 def showtime_new():
-    movies = db.session.scalars(select(Movie).order_by(Movie.title)).all()
+    movies = db.session.scalars(select(Movie).where(Movie.is_active.is_(True)).order_by(Movie.title)).all()
     screens = db.session.scalars(select(Screen).order_by(Screen.identifier)).all()
     if request.method == "POST":
         try:
-            movie = db.session.get(Movie, get_positive_int(request.form.get("movie_id"), "Movie"))
+            movie_id = get_positive_int(request.form.get("movie_id"), "Movie")
+            movie = db.session.scalar(select(Movie).where(Movie.id == movie_id).with_for_update())
             screen = db.session.get(Screen, get_positive_int(request.form.get("screen_id"), "Screen"))
-            if movie is None or screen is None:
+            if movie is None or not movie.is_active or screen is None:
                 raise ValueError("Select a valid movie and screen.")
             try:
                 start = datetime.strptime(request.form.get("date_time", ""), "%Y-%m-%dT%H:%M")
@@ -237,6 +278,7 @@ def product_form_values(product, standalone):
     product.is_active = request.form.get("is_active") == "on"
 
     if product.is_package:
+        product.ticket_count = get_positive_int(request.form.get("ticket_count", "1"), "Tickets per package", 5000)
         components = []
         retail = 0
         for item in standalone:
@@ -251,6 +293,9 @@ def product_form_values(product, standalone):
             raise ValueError("A ticket package must contain at least one snack or drink.")
         if price >= retail:
             raise ValueError(f"Discounted food add-on must cost less than the regular food total (€{retail:.2f}).")
+        if product.id is not None:
+            product.components.clear()
+            db.session.flush()
         product.components = components
     return product
 

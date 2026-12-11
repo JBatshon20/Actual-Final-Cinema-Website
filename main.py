@@ -8,7 +8,7 @@ Usage (no demo data or seeding):
 import argparse
 from getpass import getpass
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 
 from app import create_app
 from models import User, UserRole, db
@@ -32,6 +32,20 @@ def create_management_account(email, password):
     return user
 
 
+def upgrade_schema():
+    db.create_all()
+    columns = (
+        ("movie", "is_active", "BOOLEAN NOT NULL DEFAULT 1"),
+        ("food_beverage", "ticket_count", "INTEGER NOT NULL DEFAULT 1"),
+        ("booking_food_item", "ticket_count_snapshot", "INTEGER NOT NULL DEFAULT 1"),
+    )
+    with db.engine.begin() as connection:
+        for table, column, definition in columns:
+            existing = {entry["name"] for entry in inspect(connection).get_columns(table)}
+            if column not in existing:
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Screenlane MariaDB setup (no sample data)")
     parser.add_argument("command", nargs="?", choices=("init", "create-admin"), default="init")
@@ -44,7 +58,7 @@ def main():
     app = create_app()
     with app.app_context():
         # Creates only tables that do not yet exist; does not add sample records.
-        db.create_all()
+        upgrade_schema()
         if args.command == "init":
             print("Database tables are ready. No sample data was added.")
             return

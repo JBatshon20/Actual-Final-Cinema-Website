@@ -57,6 +57,8 @@ class Movie(db.Model):
     poster: Mapped[str] = mapped_column(db.String(255), default="img/placeholder_poster.svg", nullable=False)
     created_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
+    is_active: Mapped[bool] = mapped_column(default=True, server_default="1", nullable=False)
+
     showtimes: Mapped[list["Showtime"]] = relationship(back_populates="movie")
     __table_args__ = (CheckConstraint("duration > 0", name="valid_duration"),)
 
@@ -71,13 +73,14 @@ class Screen(db.Model):
 
 
 class FoodBeverage(db.Model):
-    """For a package, price is the discounted food add-on price per ticket."""
+    # For a package, price is the discounted food add-on for the whole bundle.
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(db.String(120), nullable=False)
     description: Mapped[str] = mapped_column(db.Text, nullable=False, default="")
     price: Mapped[Decimal] = mapped_column(db.Numeric(10, 2), nullable=False)
     is_package: Mapped[bool] = mapped_column(default=False, nullable=False)
+    ticket_count: Mapped[int] = mapped_column(default=1, server_default="1", nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     category: Mapped[str] = mapped_column(db.String(50), default="Snack", nullable=False)
 
@@ -89,7 +92,7 @@ class FoodBeverage(db.Model):
 
 
 class PackageComponent(db.Model):
-    """Quantity of a standalone snack/drink included with ONE package ticket."""
+    # Quantity of a standalone snack or drink included in one package.
 
     id: Mapped[int] = mapped_column(primary_key=True)
     package_id: Mapped[int] = mapped_column(ForeignKey("food_beverage.id"), nullable=False)
@@ -154,7 +157,8 @@ class Booking(db.Model):
 
     @property
     def package_ticket_count(self) -> int:
-        return sum(item.quantity for item in self.food_items if item.is_package_snapshot)
+        return sum(item.quantity * item.ticket_count_snapshot
+                   for item in self.food_items if item.is_package_snapshot)
 
     @property
     def regular_ticket_count(self) -> int:
@@ -170,6 +174,7 @@ class BookingFoodItem(db.Model):
     name_snapshot: Mapped[str] = mapped_column(db.String(120), nullable=False)
     details_snapshot: Mapped[str] = mapped_column(db.String(600), default="", nullable=False)
     is_package_snapshot: Mapped[bool] = mapped_column(default=False, nullable=False)
+    ticket_count_snapshot: Mapped[int] = mapped_column(default=1, server_default="1", nullable=False)
 
     booking_id: Mapped[int] = mapped_column(ForeignKey("booking.id"), nullable=False)
     food_beverage_id: Mapped[int] = mapped_column(ForeignKey("food_beverage.id"), nullable=False)

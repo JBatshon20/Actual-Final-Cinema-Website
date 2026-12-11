@@ -23,7 +23,7 @@ def index():
         .order_by(Showtime.date_time)
     ).all()
     movie_ids = {screening.movie_id for screening in screenings}
-    movies = db.session.scalars(select(Movie).order_by(Movie.title)).all()
+    movies = db.session.scalars(select(Movie).where(Movie.is_active.is_(True)).order_by(Movie.title)).all()
     grouped = defaultdict(list)
     for screening in screenings:
         grouped[screening.movie_id].append(screening)
@@ -35,6 +35,8 @@ def index():
 @bp.get("/movies/<int:movie_id>")
 def movie_detail(movie_id):
     movie = db.get_or_404(Movie, movie_id)
+    if not movie.is_active:
+        abort(404)
     showtimes = db.session.scalars(
         select(Showtime).options(joinedload(Showtime.screen))
         .where(Showtime.movie_id == movie_id, Showtime.date_time > datetime.now())
@@ -49,6 +51,8 @@ def movie_detail(movie_id):
 @bp.get("/showtimes/<int:showtime_id>")
 def showtime_detail(showtime_id):
     showtime = db.get_or_404(Showtime, showtime_id)
+    if not showtime.movie.is_active:
+        abort(404)
     if showtime.date_time <= datetime.now():
         flash("That screening has already started.", "info")
         return redirect(url_for("public.movie_detail", movie_id=showtime.movie_id))
