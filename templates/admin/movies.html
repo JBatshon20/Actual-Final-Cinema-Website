@@ -27,7 +27,13 @@
                         <td>
                             <div class="table-actions">
                                 <a href="{{ url_for('admin.movie_edit', movie_id=movie.id) }}" aria-label="Edit {{ movie.title }}">Edit</a>
+                                {% if movie.is_active %}
                                 <a href="{{ url_for('public.movie_detail', movie_id=movie.id) }}" aria-label="View {{ movie.title }}">View ↗</a>
+                                <form action="{{ url_for('admin.movie_remove', movie_id=movie.id) }}" method="post" data-confirm="Remove this movie from the website? Existing reservations will be preserved.">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="text-button danger">Remove</button>
+                                </form>
+                                {% else %}<span class="status-tag status-muted">Removed</span>{% endif %}
                             </div>
                         </td>
                     </tr>

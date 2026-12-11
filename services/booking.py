@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import select, update
 
-from models import Booking, BookingFoodItem, FoodBeverage, Showtime, db
+from models import Booking, BookingFoodItem, FoodBeverage, Movie, Showtime, db
 from services.pricing import ticket_price_for
 
 
@@ -13,7 +13,7 @@ class BookingError(ValueError):
     pass
 
 
-def create_booking(user, showtime_id, seat_count, requested_items):
+def create_booking(user, showtime_id, seat_count, requested_items, regular_tickets=None):
     """Reserve seats atomically, including packages, in one database transaction.
 
     requested_items maps product IDs to integer quantities; prices from the browser
@@ -21,10 +21,13 @@ def create_booking(user, showtime_id, seat_count, requested_items):
     """
     now = datetime.now()
     showtime = db.session.get(Showtime, showtime_id)
-    if showtime is None or showtime.date_time <= now:
+    if showtime is None:
         raise BookingError("This screening is no longer available.")
-    if seat_count < 1 or seat_count > 5000:
-        raise BookingError("Choose between 1 and 5,000 seats.")
+    movie = db.session.scalar(select(Movie).where(Movie.id == showtime.movie_id).with_for_update())
+    showtime = db.session.scalar(select(Showtime).where(Showtime.id == showtime_id)
+                                 .with_for_update().execution_options(populate_existing=True))
+    if movie is None or not movie.is_active or showtime is None or showtime.date_time <= now:
+        raise BookingError("This screening is no longer available.")
 
     product_ids = [product_id for product_id, quantity in requested_items.items() if quantity > 0]
     products = {}
@@ -35,8 +38,13 @@ def create_booking(user, showtime_id, seat_count, requested_items):
         if len(products) != len(product_ids):
             raise BookingError("One or more selected items are no longer available.")
 
-    package_count = sum(quantity for product_id, quantity in requested_items.items()
+    package_count = sum(quantity * products[product_id].ticket_count
+                        for product_id, quantity in requested_items.items()
                         if quantity > 0 and products[product_id].is_package)
+    if regular_tickets is not None:
+        seat_count = regular_tickets + package_count
+    if seat_count < 1 or seat_count > 5000:
+        raise BookingError("Choose between 1 and 5,000 seats.")
     if package_count > seat_count:
         raise BookingError("You cannot add more ticket packages than booked seats.")
 
@@ -52,7 +60,7 @@ def create_booking(user, showtime_id, seat_count, requested_items):
             raise BookingError(f"Quantity for {product.name} must be between 0 and {maximum}.")
         if product.is_package and not product.components:
             raise BookingError(f"The {product.name} package is not configured.")
-        unit_price = product.price + ticket_price if product.is_package else product.price
+        unit_price = product.price + ticket_price * product.ticket_count if product.is_package else product.price
         line_price = unit_price * quantity
         details = ""
         if product.is_package:
@@ -61,7 +69,8 @@ def create_booking(user, showtime_id, seat_count, requested_items):
         lines.append(BookingFoodItem(
             quantity=quantity, unit_price=unit_price, line_price=line_price,
             name_snapshot=product.name, details_snapshot=details[:600],
-            is_package_snapshot=product.is_package, food_beverage_id=product.id
+            is_package_snapshot=product.is_package, ticket_count_snapshot=product.ticket_count,
+            food_beverage_id=product.id
         ))
         total += line_price
 
@@ -90,32 +99,23 @@ def create_booking(user, showtime_id, seat_count, requested_items):
     return booking
 
 def cancel_booking(user_id, booking_id):
-
-    booking = db.session.scalar(
-        select(Booking).where(
-            Booking.id == booking_id,
-            Booking.user_id == user_id
-        ).with_for_update()
-    )
-
-    if booking is None:
+    showtime_id = db.session.scalar(select(Booking.showtime_id).where(
+        Booking.id == booking_id, Booking.user_id == user_id))
+    if showtime_id is None:
         return False
 
-    showtime = db.session.scalar(
-        select(Showtime).where(
-            Showtime.id == booking.showtime_id
-        ).with_for_update()
-    )
-
+    showtime = db.session.scalar(select(Showtime).where(
+        Showtime.id == showtime_id).with_for_update())
+    booking = db.session.scalar(select(Booking).where(
+        Booking.id == booking_id, Booking.user_id == user_id).with_for_update())
+    if showtime is None or booking is None:
+        db.session.rollback()
+        return False
     if showtime.date_time <= datetime.now():
         db.session.rollback()
-        raise BookingError(
-            "Bookings cannot be cancelled after the screening has started."
-        )
+        raise BookingError("Bookings cannot be cancelled after the screening has started.")
 
     showtime.remaining_seats += booking.number_of_seats
-
     db.session.delete(booking)
     db.session.commit()
-
     return True

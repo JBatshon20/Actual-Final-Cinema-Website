@@ -18,8 +18,7 @@ def ticket_price_for(showtime):
 
 
 def package_unit_price(showtime, package):
-    """Each package includes ONE ticket plus its discounted snack bundle."""
-    return ticket_price_for(showtime) + package.price
+    return ticket_price_for(showtime) * package.ticket_count + package.price
 
 
 def package_retail_food_total(package):

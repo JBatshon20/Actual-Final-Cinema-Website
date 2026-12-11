@@ -86,10 +86,10 @@
     const confirmButton = document.querySelector('button[form="booking-form"]');
 
     const calculate = () => {
-      const seats = integerValue(seatInput);
-      const packages = productInputs.filter(input => input.dataset.isPackage === "true")
-        .reduce((sum, input) => sum + integerValue(input), 0);
-      const regularSeats = Math.max(0, seats - packages);
+      const regularSeats = integerValue(seatInput);
+      const packageSeats = productInputs.filter(input => input.dataset.isPackage === "true")
+        .reduce((sum, input) => sum + integerValue(input) * Number(input.dataset.ticketCount), 0);
+      const seats = regularSeats + packageSeats;
       const ticketSubtotal = regularSeats * ticketPrice;
       let total = ticketSubtotal;
       const summary = document.querySelector("#extras-summary");
@@ -109,11 +109,13 @@
         row.append(label, amount);
         summary?.append(row);
       });
-      const invalid = packages > seats || seats < 1 || seats > Number(seatInput.max);
+      const invalid = seats < 1 || seats > Number(seatInput.max) || !bookingForm.checkValidity();
       if (warning) warning.hidden = !invalid;
       if (confirmButton) confirmButton.disabled = invalid;
       const ticketCount = document.querySelector("#regular-ticket-count");
       if (ticketCount) ticketCount.textContent = String(regularSeats);
+      const totalSeats = document.querySelector("#total-seat-count");
+      if (totalSeats) totalSeats.textContent = String(seats);
       const subtotal = document.querySelector("#ticket-subtotal");
       if (subtotal) subtotal.textContent = euro(ticketSubtotal);
       const grandTotal = document.querySelector("#order-total");
