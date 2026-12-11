@@ -12,16 +12,13 @@ ADDITIONAL FUNCTIONALITY
 - Instant movie title search and genre filtering.
 - Customer cancellation of upcoming bookings, including food orders and automatic seat release.
 - Interactive quantity controls and live itemised booking totals and package savings.
-- Remaining-seat display, sold-out handling and concurrent overbooking prevention.
 - Printable receipts and preservation of historical prices and food details.
 - Management dashboard with movie, customer, screening and reservation statistics.
 - Screen creation with configurable capacity.
-- Screening overlap detection and 15-minute turnover period.
 - Staff management of weekday ticket prices.
 - Existing movie editing (title, genre, age rating and poster), with live preview, reset and cancel.
 - Configurable package components and quantities, discount validation and automatic deactivation of invalid packages.
 - Poster validation, resising and placeholder images.
-- Password hashing, CSRF protection, private booking access and server-side validation.
 
 Running Website
 Use Python 3.11+ on UC3M lab computer.
